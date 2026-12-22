@@ -1,0 +1,10 @@
+{
+  "name": "Legal Advisories",
+  "description": "Legal Advisories provides AI-powered legal research, legal document analysis and access to Indian laws and legal information.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

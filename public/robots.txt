@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+
+Disallow: /api/
+Disallow: /admin/
+Disallow: /billing/
+
+Sitemap: https://legaladvisories.in/sitemap.xml

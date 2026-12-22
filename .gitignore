@@ -1,0 +1,12 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Local conversations and feedback
+training_data.jsonl
+training_feedback.jsonl
