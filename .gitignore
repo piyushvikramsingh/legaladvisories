@@ -6,7 +6,4 @@ coverage/
 *.log
 .env*
 !.env.example
-
-# Local conversations and feedback
-training_data.jsonl
-training_feedback.jsonl
+/training_data.jsonl

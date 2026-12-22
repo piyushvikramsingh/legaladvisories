@@ -75,12 +75,12 @@ export function CookieBanner({ onAccept }: { onAccept: () => void }) {
   if (!isVisible) return null;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-neutral-900 border-t border-gray-200 dark:border-neutral-800 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] p-4 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+    <div className="relative shrink-0 z-30 bg-white dark:bg-neutral-900 border-t border-gray-200 dark:border-neutral-800 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] p-4 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
       <div className="text-sm text-gray-600 dark:text-neutral-400">
-        We use cookies to improve your experience and analyze platform usage. By continuing to use our site, you accept our use of cookies.
+        Allow optional analytics cookies to help us understand how the workspace is used?
       </div>
       <div className="flex gap-3 shrink-0">
-        <button onClick={() => setIsVisible(false)} className="px-4 py-2 text-sm font-medium text-gray-600 dark:text-neutral-400 hover:bg-gray-100 dark:hover:bg-neutral-800 rounded-lg transition-colors">
+        <button onClick={() => {localStorage.setItem("cookie_consent","false");setIsVisible(false)}} className="px-4 py-2 text-sm font-medium text-gray-600 dark:text-neutral-400 hover:bg-gray-100 dark:hover:bg-neutral-800 rounded-lg transition-colors">
           Decline
         </button>
         <button onClick={handleAccept} className="px-4 py-2 text-sm font-medium text-white dark:text-black bg-black dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-200 rounded-lg transition-colors shadow-sm">

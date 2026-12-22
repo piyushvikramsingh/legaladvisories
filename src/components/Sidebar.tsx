@@ -34,7 +34,9 @@ import {
 } from "../lib/workspaces";
 import { CreateWorkspaceModal } from "./CreateWorkspaceModal";
 
-export type PageId = "dashboard" | "billing" | "vault" | "vault-statements" | "vault-delta" | "vault-supply" | "workflows" | "cases" | "research" | "history" | "library" | "guidance" | "knowledge" | "help" | "create" | "generator" | "compliance" | "shared-threads" | "tips" | "options" | "document-analysis";
+import {Mark} from "./AppMarks";
+import {Blocks, Search, Settings, LayoutGrid, Briefcase, CalendarDays, Scale, PenLine, CreditCard} from "lucide-react";
+export type PageId = "integrations" | "dashboard" | "billing" | "vault" | "vault-statements" | "vault-delta" | "vault-supply" | "workflows" | "cases" | "research" | "history" | "library" | "guidance" | "knowledge" | "help" | "create" | "generator" | "compliance" | "shared-threads" | "tips" | "options" | "document-analysis";
 
 interface SidebarProps {
   currentChatId?: string | null;
@@ -51,10 +53,11 @@ interface SidebarProps {
 
 export function Sidebar({ currentPage, onPageChange, isOpen, onToggle, onLogout, user, currentChatId, onChatSelect }: SidebarProps) {
   const [chatHistory, setChatHistory] = React.useState<HistoryItem[]>([]);
-  const [editingChatId, setEditingChatId] = React.useState<string | null>(null);
-  const [editingTitle, setEditingTitle] = React.useState("");
+
+
   const [chatSearchQuery, setChatSearchQuery] = React.useState("");
 
+  const filtered = chatHistory.filter(item=>item.title.toLowerCase().includes(chatSearchQuery.trim().toLowerCase()));
   React.useEffect(() => {
     const loadHistory = () => setChatHistory(getHistory().filter(h => h.type === "Chat"));
     loadHistory();
@@ -88,7 +91,7 @@ export function Sidebar({ currentPage, onPageChange, isOpen, onToggle, onLogout,
 
   if (!isOpen) {
     return (
-      <aside className="hidden md:flex w-[60px] bg-[#F9F9FA] dark:bg-neutral-950 flex-col items-center py-4 h-full text-gray-800 dark:text-neutral-200 border-r border-gray-200 dark:border-neutral-800/80 transition-all flex-shrink-0 z-40">
+      <aside data-panel={currentPage} className="hidden md:flex w-[60px] bg-[#F9F9FA] dark:bg-neutral-950 flex-col items-center py-4 h-full text-gray-800 dark:text-neutral-200 border-r border-gray-200 dark:border-neutral-800/80 transition-all flex-shrink-0 z-40">
         <button 
           onClick={onToggle}
           className="text-gray-400 dark:text-neutral-500 hover:text-gray-700 dark:text-neutral-300 transition-colors p-1.5 rounded-lg hover:bg-gray-100 dark:bg-neutral-800"
@@ -120,7 +123,7 @@ export function Sidebar({ currentPage, onPageChange, isOpen, onToggle, onLogout,
         onClick={onToggle}
       />
       
-      <aside className="fixed md:static inset-y-0 left-0 z-50 w-[260px] bg-[#F9F9FA] dark:bg-neutral-950 flex flex-col h-full text-gray-800 dark:text-neutral-200 border-r border-gray-200 dark:border-neutral-800/80 transition-all flex-shrink-0">
+      <aside data-panel={currentPage} className={"chat-side fixed md:static inset-y-0 left-0 z-50 w-[260px] bg-[#F9F9FA] dark:bg-neutral-950 flex flex-col h-full text-gray-800 dark:text-neutral-200 border-r border-gray-200 dark:border-neutral-800/80 transition-all flex-shrink-0"}>
         <div className="flex-1 overflow-y-auto min-h-0 p-4 custom-scrollbar">
         {/* Top Header */}
         <div className="flex items-center justify-between mb-4">
@@ -129,11 +132,7 @@ export function Sidebar({ currentPage, onPageChange, isOpen, onToggle, onLogout,
               onClick={() => setIsWorkspaceOpen(!isWorkspaceOpen)}
               className="flex items-center gap-2 hover:bg-gray-100 dark:bg-neutral-800 p-1.5 -ml-1.5 rounded-lg transition-colors group cursor-pointer"
             >
-              <div 
-                className="sidebar-logo w-7 h-7 rounded bg-black text-white flex items-center justify-center font-serif text-[13px] font-bold shadow-xs shrink-0 select-none transition-colors"
-              >
-                L
-              </div>
+              <img width="30" height="30" alt="Legal Advisories" src="/favicon.svg?v=original" />
               <div className="flex flex-col text-left min-w-0 max-w-[140px]">
                 <span className="text-[13.5px] font-bold text-[#0F172A] dark:text-neutral-100 tracking-tight whitespace-nowrap truncate leading-tight">
                   {activeWorkspace.name}
@@ -308,7 +307,7 @@ export function Sidebar({ currentPage, onPageChange, isOpen, onToggle, onLogout,
         {/* Templates Button */}
         <button 
           id="sidebar-templates-btn"
-          onClick={() => { onPageChange("create"); if (onChatSelect) onChatSelect(null); if (window.innerWidth < 768) onToggle(); }}
+          onClick={() => { onPageChange("create"); if (window.innerWidth < 768) onToggle(); }}
           className="w-full flex items-center justify-between bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 shadow-sm hover:border-gray-300 dark:hover:border-neutral-700 hover:shadow-sm transition-all rounded-xl px-3 py-2 text-[13px] font-medium text-gray-700 dark:text-neutral-300 mb-5 cursor-pointer"
         >
           <div className="flex items-center gap-2">
@@ -318,8 +317,13 @@ export function Sidebar({ currentPage, onPageChange, isOpen, onToggle, onLogout,
           <span className="text-gray-400 dark:text-neutral-500 font-serif font-normal italic text-xs">⌘K</span>
         </button>
 
+        <button className="app-shortcut" onClick={()=>{
+          if(currentPage==="dashboard")window.dispatchEvent(new Event("chat-apps"));
+          else window.dispatchEvent(new CustomEvent("navigate",{detail:{page:"integrations",draft:{title:"",content:""}}}));
+          if(window.innerWidth<768)onToggle();
+        }}><Blocks size={17}/>Apps<span>{[0,2,4].map(i=><Mark key={i} id={i}/>)}</span></button>
         {/* Navigation */}
-        <nav className="space-y-1">
+        <details key={currentPage} open={currentPage!=="dashboard"}><summary className="cursor-pointer text-sm p-2"><LayoutGrid size={17}/>Workspace tools<ChevronDown size={14}/></summary><nav className="space-y-1">
           <button 
             onClick={() => { onPageChange("dashboard"); if (window.innerWidth < 768) onToggle(); }}
             className={cn(
@@ -416,7 +420,7 @@ export function Sidebar({ currentPage, onPageChange, isOpen, onToggle, onLogout,
             )}
           >
             <Share2 className={cn("w-[18px] h-[18px]", currentPage === "shared-threads" ? "text-gray-900 dark:text-neutral-100" : "text-gray-500 dark:text-neutral-400")} />
-            Shared Threads
+            Share a chat
           </button>
 
           <button 
@@ -429,9 +433,12 @@ export function Sidebar({ currentPage, onPageChange, isOpen, onToggle, onLogout,
             <Clock className={cn("w-[18px] h-[18px]", currentPage === "history" ? "text-gray-900 dark:text-neutral-100" : "text-gray-500 dark:text-neutral-400")} />
             History
           </button>
-        </nav>
+          {([["cases","Cases",Briefcase],["research","Legal research",Scale],["generator","Document generator",PenLine],["compliance","Compliance",CalendarDays],["billing","Billing",CreditCard]] as const).map(([id,label,Icon])=>
+            <button key={id} aria-current={currentPage===id?"page":undefined} className="flex w-full items-center gap-2 px-3 py-2 text-sm rounded-lg hover:bg-black/5" onClick={()=>{onPageChange(id);if(window.innerWidth<768)onToggle()}}><Icon size={18}/>{label}</button>)}
+        </nav></details>
 
         {/* Recent Chats */}
+        {chatHistory.length===0 && <div className="empty-history"><strong>Recent chats</strong><p>New conversations will appear here.</p></div>}
         {chatHistory.length > 0 && (
           <div className="mt-5 pt-4 border-t border-gray-200 dark:border-neutral-800/60">
             <div className="flex items-center justify-between px-2 mb-2">
@@ -452,10 +459,14 @@ export function Sidebar({ currentPage, onPageChange, isOpen, onToggle, onLogout,
                 <Plus className="w-3.5 h-3.5" />
               </button>
             </div>
-            <div className="space-y-0.5 max-h-48 overflow-y-auto custom-scrollbar pr-1">
-              {chatHistory.slice(0, 10).map((chat) => (
+            <label className="find-chat"><Search size={15}/><input type="search" placeholder="Search chats" aria-label="Search chats" value={chatSearchQuery} onChange={e=>setChatSearchQuery(e.target.value)}/></label>
+            {!filtered.length && <p className="p-2 text-xs">No matching chats</p>}
+            <div className="space-y-0.5 max-h-72 overflow-y-auto custom-scrollbar pr-1">
+              {filtered.slice(0,chatSearchQuery?50:10).map((chat) => (
                 <div
                   key={chat.id}
+                  tabIndex={0}
+                  onKeyDown={e=>{if(e.target===e.currentTarget && e.key==="Enter")e.currentTarget.click()}}
                   className={cn(
                     "group relative flex items-center justify-between w-full px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer",
                     currentChatId === chat.id && currentPage === "dashboard"
@@ -495,7 +506,9 @@ export function Sidebar({ currentPage, onPageChange, isOpen, onToggle, onLogout,
 
       <div className="mt-auto p-4 space-y-1 border-t border-gray-200 dark:border-neutral-800/60">
         <button 
-          onClick={() => { onPageChange("help"); onToggle(); }}
+          onClick={()=>{onPageChange("options");if(window.innerWidth<768)onToggle()}} className="flex items-center gap-2 text-sm px-3 py-2 w-full"><Settings size={17}/>Settings</button>
+        <button
+          onClick={() => { onPageChange("help"); if(window.innerWidth<768)onToggle(); }}
           className={cn(
             "w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[14px] font-medium transition-colors",
             currentPage === "help" ? "bg-white dark:bg-neutral-900 shadow-sm border border-gray-100 dark:border-neutral-800 text-gray-900 dark:text-neutral-100 font-semibold" : "text-gray-600 dark:text-neutral-400 hover:bg-gray-100 dark:bg-neutral-800/50 hover:text-gray-900 dark:text-neutral-100"
@@ -509,7 +522,7 @@ export function Sidebar({ currentPage, onPageChange, isOpen, onToggle, onLogout,
           <button onClick={() => window.dispatchEvent(new CustomEvent('navigate', { detail: 'terms' }))} className="text-[11px] text-gray-400 dark:text-neutral-500 hover:text-gray-700 dark:text-neutral-300 transition-colors">Terms</button>
           <button onClick={() => window.dispatchEvent(new CustomEvent('navigate', { detail: 'privacy' }))} className="text-[11px] text-gray-400 dark:text-neutral-500 hover:text-gray-700 dark:text-neutral-300 transition-colors">Privacy</button>
           <button onClick={() => window.dispatchEvent(new CustomEvent('navigate', { detail: 'disclaimer' }))} className="text-[11px] text-gray-400 dark:text-neutral-500 hover:text-gray-700 dark:text-neutral-300 transition-colors">Disclaimer</button>
-          <a href="mailto:support@legaladvisories.example.com" className="text-[11px] text-gray-400 dark:text-neutral-500 hover:text-gray-700 dark:text-neutral-300 transition-colors">Contact</a>
+          <a href="/contact" className="text-[11px] text-gray-400 dark:text-neutral-500 hover:text-gray-700 dark:text-neutral-300 transition-colors">Contact</a>
         </div>
       </div>
     </aside>

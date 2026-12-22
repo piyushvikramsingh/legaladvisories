@@ -77,20 +77,12 @@ export function Billing({ embedded = false }: { embedded?: boolean }) {
 
   // Payment banner status
   const [paymentNotice, setPaymentNotice] = useState<{ type: 'success' | 'failed'; message: string } | null>(null);
-  const [paymentFlowState, setPaymentFlowState] = useState<'verifying' | 'welcome' | null>(null);
-
   useEffect(() => {
     // 1. Inspect URL parameters for payment redirects
     const urlParams = new URLSearchParams(window.location.search);
     const status = urlParams.get('status');
     if (status === 'success') {
-      setPaymentFlowState('verifying');
-      setTimeout(() => {
-        setPaymentFlowState('welcome');
-        setTimeout(() => {
-          setPaymentFlowState(null);
-        }, 3000);
-      }, 2500);
+      // A redirect alone does not confirm payment. The live subscription listener supplies the plan.
       window.history.replaceState({}, document.title, window.location.pathname);
     } else if (status === 'failed' || status === 'error') {
       setPaymentNotice({
@@ -247,6 +239,8 @@ export function Billing({ embedded = false }: { embedded?: boolean }) {
       return;
     }
 
+    const phone=profile?.phone || currentUser.phoneNumber || window.prompt("Enter the billing phone number for checkout.");
+    if(!phone?.trim())return;
     setProcessing(true);
     try {
       const finalPrice = getDiscountedPriceRaw(basePrice, planId);
@@ -258,7 +252,7 @@ export function Billing({ embedded = false }: { embedded?: boolean }) {
         productinfo: `${planName} (${selectedCycle})`,
         firstname: profile?.displayName || currentUser.displayName || "Customer",
         email: currentUser.email || "",
-        phone: profile?.phone || "9999999999",
+        phone: phone.trim(),
         planId: planId,
         couponCode: appliedCoupon?.id || undefined
       });
@@ -288,8 +282,8 @@ export function Billing({ embedded = false }: { embedded?: boolean }) {
     );
   };
 
-  const currentPlan = profile?.plan || "Free";
-  const subscriptionStatus = profile?.subscription_status || profile?.status || "active";
+  const currentPlan = profile?.plan || (profile?"Free":"Unavailable");
+  const subscriptionStatus = profile?.subscription_status || profile?.status || "";
   const activePlans = plans.length > 0 ? plans : DEFAULT_PLANS;
   const filteredPlans = activePlans
     .filter(p => isBusiness ? (p.heading === 'Enterprise' || p.isBusiness) : p.heading !== 'Enterprise')
@@ -366,9 +360,9 @@ export function Billing({ embedded = false }: { embedded?: boolean }) {
 
       {/* Plan Selection Toggles & Coupons */}
       <div className="flex flex-col items-center pt-2 pb-8">
-        <h2 className="text-[28px] sm:text-[36px] font-medium tracking-tight text-gray-900 dark:text-gray-100 mb-4 text-center font-serif">
+        <h1 className="text-[28px] sm:text-[36px] font-medium tracking-tight text-gray-900 dark:text-gray-100 mb-4 text-center font-serif">
           Plans that grow with you
-        </h2>
+        </h1>
         
         {/* Claude style top toggle */}
         <div className="bg-[#F3F4F6] dark:bg-neutral-800 p-1 rounded-[12px] flex items-center mb-6 border border-gray-200 dark:border-neutral-700/50">

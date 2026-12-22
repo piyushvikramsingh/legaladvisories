@@ -1,22 +1,31 @@
+import {setHistoryScope} from "./lib/history";
+import {getActiveWorkspace} from "./lib/workspaces";
+import {WorkspaceFiles} from "./pages/WorkspaceFiles";
+import {DeadlineDesk} from "./pages/DeadlineDesk";
+import "./pages/desk.css";
+import {Blocks as BlocksIcon} from "lucide-react";
+import {History as ChatClock} from "lucide-react";
 import React, { useState } from 'react';
 import { Sidebar, PageId } from './components/Sidebar';
 import { Cases } from './pages/Cases';
 import { LegalResearch } from './pages/LegalResearch';
 import { Generator } from './pages/Generator';
-import { Compliance } from './pages/Compliance';
+
 import { Dashboard } from './pages/Dashboard';
 import { LegalChat } from './pages/LegalChat';
 import { ContractReview } from './pages/ContractReview';
 import { Settings } from './pages/Settings';
 import { Billing } from './pages/Billing';
+import {PublicFrame} from "./pages/SiteMenu";
+import {resource} from "./pages/Resources";
 import { Landing } from './pages/Landing';
-import { Library } from './pages/Library';
+
 import { DocumentAnalysis } from './pages/DocumentAnalysis';
 import { History } from './pages/History';
 import { Workflows } from './pages/Workflows';
 import { Guidance } from './pages/Guidance';
 import { Help } from './pages/Help';
-import { Vault } from './pages/Vault';
+
 import { Create } from './pages/Create';
 import { SharedThreads } from './pages/SharedThreads';
 import { Tips } from './pages/Tips';
@@ -24,18 +33,25 @@ import { Options } from './pages/Options';
 import { ContactSales } from './pages/ContactSales';
 import { Terms, Privacy, Disclaimer } from './pages/LegalPages';
 import { CookieBanner } from './components/Footer';
-import { Knowledge } from './pages/Knowledge';
+
 import { updatePageSEO } from './lib/seo';
-import { auth, logout, onAuthStateChanged, User } from './lib/auth';
+import { startAnalytics, auth, logout, onAuthStateChanged, User } from './lib/auth';
 import { Menu, ChevronLeft, ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from "motion/react";
 import Hammer from 'hammerjs';
 import { CommandPalette } from './components/CommandPalette';
 
+import {Integrations,IntegrationDialog} from './pages/Integrations'
+const workspaceRoutes = new Set(["vault","vault-statements","vault-delta","vault-supply","library","history","shared-threads","workflows","guidance","knowledge","help","compliance","cases","create","generator","tips","options"]);
 export default function App() {
+ const [draft,setDraft]=useState<{title:string,content:string,tool?:number;when?:string}|undefined>(undefined)
+
   const [currentPage, _setCurrentPage] = useState<PageId | "landing" | "contact-sales" | "terms" | "privacy" | "disclaimer">(() => {
     if (typeof window !== "undefined") {
       const path = window.location.pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
+      if(path.startsWith("workspace/")&&workspaceRoutes.has(path.slice(10)))return path.slice(10) as PageId;
+      if(path==="integrations") return "integrations";
+      if (resource || !path) return "landing";
       if (path === "terms") return "terms";
       if (path === "privacy" || path === "privacy-policy") return "privacy";
       if (path === "disclaimer") return "disclaimer";
@@ -85,14 +101,17 @@ export default function App() {
   const [currentChatId, setCurrentChatId] = useState<string | null>(() => localStorage.getItem("currentChatId"));
 
   React.useEffect(() => {
-    updatePageSEO(currentPage);
-    if (currentPage !== "landing" && currentPage !== "contact-sales" && currentPage !== "terms" && currentPage !== "privacy" && currentPage !== "disclaimer") {
+    document.body.dataset.page=currentPage
+    window.scrollTo(0,0)
+    if(currentPage!=="integrations")setDraft(undefined)
+    if(!resource)updatePageSEO(currentPage);else document.title=resource[0]+" | Legal Advisories";
+    if (currentPage !== "integrations" && currentPage !== "landing" && currentPage !== "contact-sales" && currentPage !== "terms" && currentPage !== "privacy" && currentPage !== "disclaimer") {
       localStorage.setItem("currentPage", currentPage);
     }
 
     if (typeof window !== "undefined") {
       const publicPathMap: Record<string, string> = {
-        landing: "/",
+        dashboard:"/dashboard", landing: "/", integrations:"/integrations",
         "contact-sales": "/contact",
         terms: "/terms",
         privacy: "/privacy-policy",
@@ -101,7 +120,8 @@ export default function App() {
         "document-analysis": "/document-analysis",
         billing: "/pricing",
       };
-      const targetPath = publicPathMap[currentPage];
+      const targetPath = resource && currentPage==="landing"?undefined:workspaceRoutes.has(currentPage)?"/workspace/"+currentPage:publicPathMap[currentPage];
+      if (!targetPath && window.location.pathname==="/integrations")window.history.replaceState({}, "", "/dashboard");
       if (targetPath && window.location.pathname !== targetPath) {
         window.history.replaceState({ page: currentPage }, "", targetPath);
       }
@@ -110,6 +130,19 @@ export default function App() {
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(typeof window !== 'undefined' ? window.innerWidth >= 768 : true);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [workspace,setWorkspace]=useState(()=>getActiveWorkspace().id);
+  React.useEffect(()=>{
+    const update=()=>{setHistoryScope(currentUser?.uid,getActiveWorkspace().id);setWorkspace(getActiveWorkspace().id);setCurrentChatId(null)};
+    window.addEventListener("workspace-changed",update);
+    return ()=>window.removeEventListener("workspace-changed",update);
+  },[currentUser]);
+
+  React.useEffect(()=>{
+    const media=matchMedia("(min-width:768px)");
+    const update=()=>setIsSidebarOpen(media.matches);
+    media.addEventListener("change",update);
+    return ()=>media.removeEventListener("change",update);
+  },[]);
   const [userUpdateTrigger, setUserUpdateTrigger] = useState(0);
   const [audienceMode, setAudienceMode] = useState<"user" | "lawyer">(() => {
     return (localStorage.getItem("legal_advisories_audience_mode") as "user" | "lawyer") || "user";
@@ -219,7 +252,9 @@ export default function App() {
 
   React.useEffect(() => {
     const handleNavigate = (e: any) => {
-      const page = e.detail;
+      const page = typeof e.detail === "string" ? e.detail : e.detail.page;
+      if(e.detail?.fresh)setCurrentChatId(null);
+      if(page==="integrations" && e.detail.draft){setDraft(e.detail.draft);return}
       if (page === 'appearance') {
         localStorage.setItem("legal_advisories_settings_tab", "appearance");
         setCurrentPage("options");
@@ -231,7 +266,7 @@ export default function App() {
     
     // Initialize theme
     const applySavedTheme = () => {
-      const theme = localStorage.getItem("legal_advisories_theme") || "System";
+      const theme = localStorage.getItem("legal_advisories_theme") || "Light";
       if (theme === "Dark") {
         document.documentElement.classList.add("dark");
       } else if (theme === "Light") {
@@ -266,7 +301,7 @@ export default function App() {
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     const handleChange = (e: MediaQueryListEvent) => {
       const currentTheme = localStorage.getItem("legal_advisories_theme");
-      if (currentTheme === "System" || currentTheme === "System Default" || !currentTheme) {
+      if (currentTheme === "System" || currentTheme === "System Default") {
         if (e.matches) {
           document.documentElement.classList.add("dark");
         } else {
@@ -285,32 +320,27 @@ export default function App() {
 
   React.useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setHistoryScope(user?.uid,getActiveWorkspace().id);
       setCurrentUser(user);
-      if (user && currentPage === "landing") {
+      if (user && currentPage === "landing" && !resource && !location.hash) {
         setCurrentPage("dashboard");
-      } else if (!user && currentPage !== "landing" && currentPage !== "contact-sales" && currentPage !== "terms" && currentPage !== "privacy" && currentPage !== "disclaimer") {
+      } else if (!user && currentPage !== "integrations" && currentPage !== "landing" && currentPage !== "contact-sales" && currentPage !== "terms" && currentPage !== "privacy" && currentPage !== "disclaimer") {
         setCurrentPage("landing");
       }
     });
     return () => unsubscribe();
   }, [currentPage]);
 
-  if (currentPage === "landing") {
-    return <Landing onEnter={() => setCurrentPage("dashboard")} onContactSales={() => setCurrentPage("contact-sales")} />;
-  }
-  if (currentPage === "contact-sales") {
-    return <ContactSales onBack={() => setCurrentPage("landing")} />;
-  }
-  if (currentPage === "terms") {
-    return <Terms onBack={() => setCurrentPage("landing")} />;
-  }
-  if (currentPage === "privacy") {
-    return <Privacy onBack={() => setCurrentPage("landing")} />;
-  }
-  if (currentPage === "disclaimer") {
-    return <Disclaimer onBack={() => setCurrentPage("landing")} />;
-  }
+  if(currentPage==="landing")return <Landing onEnter={()=>setCurrentPage("dashboard")}/>
+  const home=()=>location.assign("/")
+  if(currentPage==="integrations")return <PublicFrame><Integrations back={home}/></PublicFrame>
+  if(currentPage==="contact-sales")return <PublicFrame><ContactSales onBack={home}/></PublicFrame>
+  if(currentPage==="terms")return <PublicFrame><Terms onBack={home}/></PublicFrame>
+  if(currentPage==="privacy")return <PublicFrame><Privacy onBack={home}/></PublicFrame>
+  if(currentPage==="disclaimer")return <PublicFrame><Disclaimer onBack={home}/></PublicFrame>
 
+  if(!currentUser)return <div role="status" className="grid h-dvh place-items-center">Opening workspace…</div>;
+  const scope=JSON.stringify([currentUser.uid,workspace,currentPage.split("-")[0]]);
   const renderPage = () => {
     switch (currentPage) {
       case "dashboard":
@@ -323,16 +353,9 @@ export default function App() {
             onAudienceModeChange={handleAudienceModeChange}
           />
         );
-      case "vault":
-        return <Vault />;
-      case "vault-statements":
-        return <Vault activeFolderId="statements" />;
-      case "vault-delta":
-        return <Vault activeFolderId="delta" />;
-      case "vault-supply":
-        return <Vault activeFolderId="supply-agreements" />;
-      case "library":
-        return <Library />;
+      case "vault": case "vault-statements": case "vault-delta": case "vault-supply":
+      case "library": case "knowledge":
+        return <WorkspaceFiles key={scope} scope={scope} page={currentPage}/>;
       case "document-analysis":
         return <DocumentAnalysis />;
       case "history":
@@ -340,16 +363,16 @@ export default function App() {
       case "shared-threads":
         return <SharedThreads />;
       case "workflows":
-        return <Workflows />;
+        return <Workflows key={scope} scope={scope}/>;
       case "billing":
         return <Billing />;
       case "guidance":
         return <Guidance />;
-      case "knowledge":
-        return <Knowledge />;
+
       case "help":
         return <Help />;
-      case "research": return <LegalResearch />;
+      case "research": return <LegalResearch key={scope} scope={scope}/>;
+      case "compliance": return <DeadlineDesk key={scope} scope={scope}/>;
       case "cases": return <Cases />;
       case "create":
         return <Create />;
@@ -376,7 +399,7 @@ export default function App() {
 
   const getPageTitle = () => {
     switch (currentPage) {
-      case "dashboard": return "Overview";
+      case "dashboard": return "Assistant";
       case "vault": return "Vault";
       case "vault-statements": return "Vault";
       case "vault-delta": return "Vault";
@@ -384,7 +407,7 @@ export default function App() {
       case "workflows": return "Workflows";
       case "billing": return "Billing & Subscriptions";
       case "history": return "History";
-      case "shared-threads": return "Shared Threads";
+      case "shared-threads": return "Share a chat";
       case "library": return "Library";
       case "document-analysis": return "Document Analysis";
       case "knowledge": return "Knowledge Bases";
@@ -402,7 +425,7 @@ export default function App() {
   };
 
   return (
-    <div className="flex h-[100dvh] bg-[#F9F9FA] dark:bg-neutral-950 text-gray-900 dark:text-neutral-100 overflow-hidden font-sans selection:bg-blue-100 selection:text-blue-900" style={{ perspective: '1200px' }}>
+    <div data-chat={currentPage==="dashboard"} className="flex h-[100dvh] bg-[#F9F9FA] dark:bg-neutral-950 text-gray-900 dark:text-neutral-100 overflow-hidden font-sans selection:bg-blue-100 selection:text-blue-900" style={{ perspective: '1200px' }}>
       <Sidebar 
         currentPage={currentPage} 
         onPageChange={setCurrentPage}
@@ -412,27 +435,24 @@ export default function App() {
         onToggle={() => setIsSidebarOpen(!isSidebarOpen)}
         onLogout={logout}
         user={currentUser}
-        key={`sidebar-${userUpdateTrigger}`}
+        key={`sidebar-${userUpdateTrigger}-${workspace}-${currentUser.uid}`}
       />
       
       <main 
-        ref={mainRef}
+        data-workspace={currentPage} ref={mainRef}
         className={`flex-1 flex flex-col min-w-0 bg-white dark:bg-neutral-950 relative overflow-hidden shadow-[-4px_0_24px_rgb(0,0,0,0.02)] dark:shadow-none border-l dark:border-neutral-800 border-transparent transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] transform-origin-bottom ${is3DMode ? 'scale-[0.93] -translate-y-4 rotate-x-[4deg] rounded-[2rem] shadow-2xl overflow-visible ring-1 ring-gray-200 dark:ring-neutral-800' : ''}`}
         style={{ transformStyle: 'preserve-3d' }}
       >
-        {!isSidebarOpen && (
-          <button 
-            onClick={() => setIsSidebarOpen(true)}
-            className="md:hidden absolute top-4 left-4 z-[60] p-2 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:text-neutral-100 dark:hover:text-white bg-white dark:bg-neutral-900/90 dark:bg-neutral-900/90 backdrop-blur rounded-xl shadow-sm border border-gray-100 dark:border-neutral-800"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-        )}
-        
+        <div className="workspace-top">
+          <button aria-label="Toggle navigation" onClick={()=>setIsSidebarOpen(!isSidebarOpen)}><Menu size={17}/></button>
+          <span>{currentPage==="dashboard" ? "✦  Legal Advisories" : getPageTitle()}</span>
+          {currentPage==="dashboard" && <button title="Chat history" onClick={()=>setCurrentPage("history")}><ChatClock size={17}/></button>}
+          <button onClick={()=>currentPage==="dashboard"?window.dispatchEvent(new Event("chat-apps")):setDraft({title:"",content:""})}><BlocksIcon size={16}/> Apps</button>
+        </div>
         <div className={`flex-1 ${currentPage === 'dashboard' ? 'overflow-hidden' : 'overflow-y-auto'} z-10 relative custom-scrollbar flex flex-col`}>
           <AnimatePresence mode="wait">
             <motion.div
-              key={currentPage}
+              key={currentPage+workspace+currentUser.uid}
               initial={{ opacity: 0, x: 30 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -30 }}
@@ -443,7 +463,7 @@ export default function App() {
             </motion.div>
           </AnimatePresence>
         </div>
-        <CookieBanner onAccept={() => {}} />
+        <CookieBanner onAccept={startAnalytics} />
 
         <AnimatePresence>
           {swipeIndicator && (
@@ -465,6 +485,7 @@ export default function App() {
           )}
         </AnimatePresence>
         <CommandPalette onNavigate={setCurrentPage} />
+        <IntegrationDialog draft={draft} close={()=>setDraft(undefined)}/>
       </main>
     </div>
   );
